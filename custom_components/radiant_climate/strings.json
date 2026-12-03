@@ -434,6 +434,7 @@
     },
     "actuator_review": {
       "title": "Review affected relays",
+      "description": "Manual review turns Climate off and never restarts it automatically. If the relays have been reviewed and Climate is still off, open this notice to choose whether to enable it again or leave it off. Closing the assistant leaves the review pause pending.",
       "fix_flow": {
         "step": {
           "choose": {
@@ -445,7 +446,14 @@
           },
           "stop": {
             "title": "Pause climate control for review",
-            "description": "Continuing switches off climate control for all zones. You can switch it back on from the Climate switch after reviewing the outputs."
+            "description": "Continuing switches off climate control for all zones. At the end you can choose whether to enable it again. Closing the assistant leaves control off and this notice pending."
+          },
+          "resume": {
+            "title": "Review complete: Climate is still off",
+            "description": "No relays remain unavailable or pending review. Select the option to enable Climate using its normal checks. Leaving it unselected confirms that you want control to stay off. Enabling does not turn on zones that are off or change schedules or targets; regulation determines when valves may open.",
+            "data": {
+              "restart": "Enable Climate again"
+            }
           },
           "fault": {
             "title": "Review the relay",

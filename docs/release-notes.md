@@ -1,5 +1,31 @@
 # Cambios y actualización
 
+## v0.2.16 — revisión de relés con reactivación explícita
+
+- Al finalizar Reparaciones, **Climatización sigue apagada** y el asistente ofrece
+  volver a activarla o mantenerla apagada. La reactivación no está marcada por
+  defecto y utiliza el encendido normal, sin borrar fallos ni cambiar las zonas,
+  perfiles, consignas u horarios.
+- Si se abandona la revisión, el aviso permanece pendiente incluso después de
+  reiniciar o recargar. Una marca interna opcional conserva esa decisión pendiente;
+  no se añaden entidades, ayudantes, temporizadores ni automatizaciones.
+- Antes de finalizar se comprueban de nuevo la instalación, las incidencias y la
+  disponibilidad de las salidas. Los errores de guardado mantienen la parada de
+  seguridad. La recuperación automática de un relé no exige este paso si
+  Climatización seguía habilitada.
+- README e instalación actualizados para Marketplace en HA 2026.11 o posterior;
+  HACS queda documentado como compatibilidad anterior. Se añade Core 2026.11.3 a CI.
+
+**Validación.** 167 pruebas de núcleo y 263 del adaptador por cada Core 2026.10.4,
+2026.11.0 y 2026.11.3, con dispositivos simulados. Comparación de trazas normales
+frente a v0.2.15 en Core 2026.10.4: iguales. No se modifica la regulación térmica.
+
+**Actualizar.** Conserva copia recuperable y la v0.2.15, apaga Climatización,
+actualiza desde Marketplace y reinicia HA. Se conservan las entradas y sus ajustes;
+no necesitas recrear los termostatos. Revisa las salidas y activa Climatización
+expresamente. La mejora se aplica a nuevas revisiones: no deduce qué provocó un
+apagado anterior ni reactiva automáticamente una instalación apagada.
+
 ## v0.2.15 — continuidad del suministro entre zonas
 
 - Al apagar un termostato, alcanzar su consigna o volver al horario, los

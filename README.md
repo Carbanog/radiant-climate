@@ -13,7 +13,7 @@ Una integración para Home Assistant con perfiles, horarios y funciones opcional
 [![Release](https://img.shields.io/github/v/release/Carbanog/radiant-climate)](https://github.com/Carbanog/radiant-climate/releases/latest)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
-> **Versión: v0.2.15.** Probada con Core 2026.10.4 y 2026.11.0.
+> **Versión: v0.2.16.** Probada con Core 2026.10.4, 2026.11.0 y 2026.11.3.
 > Proyecto personal de código abierto. No es un controlador certificado; la respuesta térmica debe ajustarse a cada instalación. La refrigeración requiere protección anticondensación independiente.
 
 **Empieza aquí:** [Instalar](#1-instalar) → [Crear termostatos](#2-crear-la-instalación-y-las-zonas) → [Configurar](#3-configurar-perfiles-y-horarios) → [Usar](#4-uso-diario-manual-y-apagado).
@@ -77,21 +77,26 @@ El control básico es local y no solicita cuentas propias. Tu proveedor meteorol
 
 ## 1. Instalar
 
-### Core 2026.11.0 · Marketplace
+### Home Assistant 2026.11 o posterior · Marketplace
+
+**Marketplace viene integrado en Home Assistant. No instales HACS por separado.**
 
 1. Abre **Configuración → Marketplace → Añadir desde enlace**.
 2. Introduce `https://github.com/Carbanog/radiant-climate`.
 3. Selecciona la [última release estable](https://github.com/Carbanog/radiant-climate/releases/latest) e instala.
-4. En una instalación nueva, Marketplace abre el asistente de configuración.
+4. Sigue el asistente de configuración. Si lo cierras, puedes retomarlo en **Configuración → Dispositivos y servicios → Añadir integración → Radiant Climate**.
 
-Este recorrido se ha comprobado en el laboratorio con 2026.11.0. El acceso al repositorio puede requerir la conexión con GitHub gestionada por Marketplace. Una actualización puede pedir reiniciar HA.
+Para un repositorio añadido por enlace, Marketplace solicita conectar GitHub. Si ya tenías Radiant Climate instalado, **no lo desinstales ni vuelvas a crear los termostatos**: actualiza desde **Configuración → Actualizaciones**, o abre su ficha de Marketplace, y reinicia Home Assistant para aplicar el cambio. [Funcionamiento de Marketplace](https://www.home-assistant.io/integrations/marketplace/).
 
-### Core 2026.10.4 · HACS
+<details>
+<summary>Compatibilidad anterior: Core 2026.10.4 con HACS</summary>
 
 1. Con HACS configurado, abre **Repositorios personalizados** en su menú.
 2. Añade `https://github.com/Carbanog/radiant-climate`, categoría **Integración**.
 3. Descarga la [última release estable](https://github.com/Carbanog/radiant-climate/releases/latest) y reinicia Home Assistant.
 4. Abre **Configuración → Dispositivos y servicios → Añadir integración → Radiant Climate**.
+
+</details>
 
 No necesitas mostrar versiones preliminares. El proyecto se añade por enlace; no se afirma su inclusión en el catálogo oficial. Para ZIP, integridad y recuperación, consulta [Instalación y reversión](docs/installation.md).
 
@@ -284,21 +289,24 @@ Selecciona tus entidades reales desde el editor visual; sus identificadores depe
 | Se detienen varias zonas | Fallo de una salida que no puede aislarse o problema de la general |
 | Manual acaba inesperadamente | Política, vencimiento, cambio real de temporada y órdenes explícitas |
 | Hay una avería de relé | Consultar **Revisión de relés pendiente** para identificar la salida |
+| Climatización sigue apagada tras revisar relés | Abre Reparaciones y finaliza el asistente: elige reactivar o mantener apagada |
 
 Radiant Climate comprueba el cierre de un relé asignado y recupera el control al recibir confirmación y completar la espera de estabilidad. **Volver a comprobar** permite pedir otra revisión desde el panel. [Diagnóstico por síntomas y recuperación](docs/troubleshooting.md).
+
+**Revisión manual:** el asistente apaga Climatización para revisar las salidas. Al terminar muestra **«Revisión completada: Climatización sigue apagada»**. Puedes elegir **Volver a activar Climatización**, sin saltarte sus comprobaciones, o mantenerla apagada. Si abandonas el asistente, el aviso permanece pendiente incluso tras reiniciar. No se reactiva automáticamente.
 
 ## Actualizar y volver atrás
 
 1. Conserva una copia recuperable y la versión anterior.
 2. Lee las [notas de la release](docs/release-notes.md) y apaga **Climatización**.
-3. Actualiza desde Marketplace/HACS y reinicia cuando HA lo solicite.
+3. En HA 2026.11 o posterior, actualiza Radiant Climate desde **Configuración → Actualizaciones** o su ficha de **Marketplace** y reinicia HA. HACS solo corresponde a las versiones anteriores.
 4. Revisa entradas, temporada, fuentes y motivos antes de reactivar.
 
 Para volver al controlador anterior, apaga y deshabilita primero Radiant Climate. Después recupera el sistema conservado. Una desinstalación no restaura su configuración. No edites `.storage` con HA activo; restaura código y datos coherentes mediante la copia. [Reversión y límites por actuadores pendientes](docs/installation.md#reversión).
 
 ## Validación y límites
 
-La **v0.2.15** incluye regresiones de cierre de zonas, migración, aprendizaje con informes irregulares y diagnóstico hidráulico. Las pruebas del adaptador se ejecutan con Core 2026.10.4 y 2026.11.0 y dispositivos simulados. [Alcance y evidencia](docs/testing.md) · [Comprobaciones por commit](https://github.com/Carbanog/radiant-climate/actions/workflows/ci.yml).
+La **v0.2.16** añade la finalización explícita de Reparaciones y conserva las regresiones de regulación, cierre entre zonas, migración, aprendizaje y diagnóstico hidráulico. Se validan **167 pruebas del núcleo y 263 del adaptador por cada Core 2026.10.4, 2026.11.0 y 2026.11.3**, con dispositivos simulados. Las trazas comparadas de regulación coinciden con v0.2.15. [Alcance y evidencia](docs/testing.md) · [Comprobaciones por commit](https://github.com/Carbanog/radiant-climate/actions/workflows/ci.yml).
 
 - Una orden al relé y una espera estimada **no confirman posición de válvula ni caudal**.
 - Si HA cae, el software no puede garantizar el cierre: revisa las protecciones independientes del hardware. No se implementa un watchdog renovable para temporizadores cortos de relé.
@@ -312,7 +320,7 @@ La **v0.2.15** incluye regresiones de cierre de zonas, migración, aprendizaje c
 | Guía | Para qué sirve |
 |---|---|
 | [Configuración completa](docs/configuration.md) | Ajustes, prioridades, horarios, fuentes y sustituciones |
-| [Instalación y reversión](docs/installation.md) | Marketplace, HACS, ZIP y recuperación |
+| [Instalación y reversión](docs/installation.md) | Marketplace, compatibilidad anterior, ZIP y recuperación |
 | [Algoritmos](docs/intelligence.md) | Aprendizaje, anticipación, solar e inercia |
 | [Ajuste y observación](docs/tuning.md) | Datos para evaluar confort y calibración |
 | [Diagnóstico hidráulico](docs/hydraulic-diagnostics.md) | Configurar sondas, umbrales y límites |

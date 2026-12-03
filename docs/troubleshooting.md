@@ -187,8 +187,15 @@ cinco minutos aparece también en Reparaciones, hasta que la salida vuelva a com
 
 Para una revisión manual, abre **Ajustes → Sistema → Reparaciones → Revisar relés afectados**.
 El asistente permite apagar Climatización, elegir el relé por nombre y confirmar el
-apagado o la retirada física según el caso. Después de revisar las salidas, vuelve a
-encender **Climatización** desde el panel.
+apagado o la retirada física según el caso. Al resolver las salidas ofrece un último
+paso: **Revisión completada: Climatización sigue apagada**. Marca **Volver a activar
+Climatización** si quieres reanudar, o envía sin marcar para mantenerla apagada.
+La reactivación usa el encendido normal, sin borrar otros fallos ni modificar zonas,
+horarios o consignas. Si aparece otra incidencia, hay que resolverla antes de finalizar.
+Si cierras el asistente sin terminar, el aviso sigue pendiente incluso tras reiniciar
+Home Assistant. También puedes habilitar Climatización expresamente desde su interruptor.
+Una recuperación automática de relé no apaga el control general ni requiere este paso
+si Climatización seguía habilitada.
 
 ## Climatización se ha detenido tras un error de guardado
 

@@ -434,6 +434,7 @@
     },
     "actuator_review": {
       "title": "Revisar relés afectados",
+      "description": "La revisión manual apaga Climatización y no la reactiva automáticamente. Si ya has revisado los relés y Climatización sigue apagada, abre este aviso para elegir si vuelves a activarla o la mantienes apagada. Si abandonas el asistente, la parada de revisión queda pendiente.",
       "fix_flow": {
         "step": {
           "choose": {
@@ -445,7 +446,14 @@
           },
           "stop": {
             "title": "Apagar Climatización para revisar",
-            "description": "Al continuar se apaga la climatización de todas las zonas. Tras revisar las salidas, podrás volver a encenderla desde el interruptor Climatización."
+            "description": "Al continuar se apaga la climatización de todas las zonas. Al terminar podrás elegir si vuelves a activarla. Si cierras el asistente, seguirá apagada y este aviso permanecerá pendiente."
+          },
+          "resume": {
+            "title": "Revisión completada: Climatización sigue apagada",
+            "description": "Ya no quedan relés pendientes de revisión ni indisponibles. Marca la opción para volver a habilitar Climatización con sus comprobaciones habituales. Sin marcarla, confirmas que quieres mantenerla apagada. Activarla no enciende zonas apagadas ni modifica horarios o consignas; las válvulas solo se abren cuando lo permite la regulación.",
+            "data": {
+              "restart": "Volver a activar Climatización"
+            }
           },
           "fault": {
             "title": "Revisar el relé",

@@ -3111,7 +3111,8 @@ async def test_global_actions_remain_registered_without_entries_and_work_after_r
     )
 
 
-async def test_repairs_guides_general_fault_and_removed_relay(house):
+@pytest.mark.parametrize("restart", [False, True])
+async def test_repairs_guides_general_fault_and_removed_relay(house, restart):
     from homeassistant.components.repairs import repairs_flow_manager
     from homeassistant.helpers import issue_registry as ir
 
@@ -3147,10 +3148,122 @@ async def test_repairs_guides_general_fault_and_removed_relay(house):
     result = await flow.async_configure(flow_id, {"actuator": removed})
     assert result["step_id"] == "retired"
     result = await flow.async_configure(flow_id, {"confirmed": True})
+    assert result["step_id"] == "resume"
+    await house.async_block_till_done()
+    assert manager.review_pending_resume and not manager.enabled
+    assert ir.async_get(house).async_get_issue(DOMAIN, issue_id) is not None
+    result = await flow.async_configure(flow_id, {"restart": restart})
     assert result["type"] == "create_entry"
     assert not manager.actuator_faults
-    assert not manager.enabled
+    assert manager.enabled is restart
+    assert not manager.review_pending_resume
     assert ir.async_get(house).async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_abandoned_review_remains_visible_after_reload(house):
+    from homeassistant.components.repairs import repairs_flow_manager
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.radiant_climate.runtime import Installation
+
+    assert await async_setup_component(house, "repairs", {})
+    manager = house.data[DOMAIN]
+    await manager.async_enable(False, for_review=True)
+    await house.async_block_till_done()
+    issue_id = f"actuator_attention_{manager.hub}"
+    flow = repairs_flow_manager(house)
+    result = await flow.async_init(DOMAIN, context={"issue_id": issue_id})
+    assert result["step_id"] == "resume"
+    flow.async_abort(result["flow_id"])
+    # A new manager loads the same flag, without a relay incident or a restart.
+    restored = Installation(house)
+    try:
+        await restored.async_load()
+        assert restored.review_pending_resume and not restored.enabled
+    finally:
+        restored.async_stop()
+    assert await house.config_entries.async_reload(manager.hub)
+    await house.async_block_till_done()
+    assert house.data[DOMAIN].review_pending_resume
+    assert not house.data[DOMAIN].enabled
+    assert ir.async_get(house).async_get_issue(DOMAIN, issue_id) is not None
+    result = await flow.async_init(DOMAIN, context={"issue_id": issue_id})
+    assert result["step_id"] == "resume"
+    result = await flow.async_configure(result["flow_id"], {"restart": False})
+    assert result["type"] == "create_entry"
+    assert not house.data[DOMAIN].review_pending_resume
+
+
+@pytest.mark.parametrize("problem", ["fault", "unavailable", "retired", "changed"])
+async def test_review_resume_rechecks_current_installation(house, problem):
+    from homeassistant.components.repairs import repairs_flow_manager
+
+    assert await async_setup_component(house, "repairs", {})
+    manager = house.data[DOMAIN]
+    await manager.async_enable(False, for_review=True)
+    flow = repairs_flow_manager(house)
+    result = await flow.async_init(
+        DOMAIN, context={"issue_id": f"actuator_attention_{manager.hub}"}
+    )
+    assert result["step_id"] == "resume"
+    if problem == "fault":
+        manager._record_fault("switch.fixture_general", "command_timeout", True)
+    elif problem == "unavailable":
+        house.states.async_set("switch.fixture_general", "unavailable")
+    elif problem == "retired":
+        manager._retired["switch.removed"] = 0
+    else:
+        manager.hub = "replaced"
+    result = await flow.async_configure(result["flow_id"], {"restart": True})
+    assert result.get("step_id") == "choose" or result["type"] == "abort"
+    assert not manager.enabled
+    assert manager.review_pending_resume
+    if problem == "changed":
+        manager.hub = next(
+            key for key, entry in manager.entries.items() if entry["kind"] == "installation"
+        )
+
+
+async def test_review_resume_storage_error_preserves_pause_and_warning(house):
+    from unittest.mock import AsyncMock, patch
+
+    from homeassistant.components.repairs import repairs_flow_manager
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.helpers import issue_registry as ir
+
+    assert await async_setup_component(house, "repairs", {})
+    manager = house.data[DOMAIN]
+    await manager.async_enable(False, for_review=True)
+    flow = repairs_flow_manager(house)
+    issue_id = f"actuator_attention_{manager.hub}"
+    result = await flow.async_init(DOMAIN, context={"issue_id": issue_id})
+    with patch.object(
+        manager._store, "async_save", AsyncMock(side_effect=HomeAssistantError("test write failed"))
+    ):
+        result = await flow.async_configure(result["flow_id"], {"restart": True})
+    assert result["type"] == "abort" and result["reason"] == "storage_error"
+    assert not manager.enabled and manager.storage_interrupted
+    assert manager.review_pending_resume
+    await house.async_block_till_done()
+    assert ir.async_get(house).async_get_issue(DOMAIN, issue_id) is not None
+    assert house.states.get("switch.fixture_general").state == "off"
+
+
+async def test_explicit_panel_enable_finishes_review_without_changing_zone_intent(house):
+    from copy import deepcopy
+
+    from homeassistant.helpers import issue_registry as ir
+
+    entry, _ = await add_zone(house)
+    manager = house.data[DOMAIN]
+    zone = manager.zones[entry.entry_id]
+    intent, program = deepcopy(zone.intent.dump()), deepcopy(zone.program.dump())
+    await manager.async_enable(False, for_review=True)
+    await manager.async_enable(True)
+    await house.async_block_till_done()
+    assert manager.enabled and not manager.review_pending_resume
+    assert zone.intent.dump() == intent and zone.program.dump() == program
+    assert ir.async_get(house).async_get_issue(DOMAIN, f"actuator_attention_{manager.hub}") is None
 
 
 async def test_cancelled_off_does_not_override_a_later_explicit_on(house):
@@ -4074,6 +4187,8 @@ async def test_actuator_recovers_only_after_verified_close(
         await settle(house)
         assert entity not in manager.actuator_faults
         assert manager.recent_recoveries[-1]["resolution"] == "verified_close"
+        assert manager.enabled is not stop
+        assert not manager.review_pending_resume
         assert house.states.get(entity).state == ("off" if stop else "on")
         assert house.states.get("switch.fixture_general").state == ("off" if stop else "on")
     await manager.async_enable(False)

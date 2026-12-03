@@ -91,6 +91,7 @@ class Installation:
         self.entries: dict[str, dict] = {}
         self.zones: dict[str, Zone] = {}
         self.enabled = False
+        self.review_pending_resume = False
         self.supply_mode = Mode.HEAT
         self.hub: str | None = None
         self._saved: dict = {}
@@ -154,6 +155,9 @@ class Installation:
                 raise ValueError("Invalid storage recovery state")
             self.storage_interrupted = armed or interrupted
             self.enabled = raw["enabled"] and not self.storage_interrupted
+            self.review_pending_resume = raw.get("review_pending_resume", False)
+            if type(self.review_pending_resume) is not bool:
+                raise ValueError("Invalid review recovery state")
             self._fault_dirty |= armed
             self._command_faults = set(raw.get("command_faults", []))
             if any(not isinstance(e, str) for e in self._command_faults):
@@ -1047,6 +1051,7 @@ class Installation:
         }
         snapshot = {
             "enabled": self.enabled,
+            "review_pending_resume": self.review_pending_resume,
             "control_armed": self.enabled and not self._closed,
             "storage_interrupted": self.storage_interrupted,
             "supply_mode": self.supply_mode.value,
@@ -1119,6 +1124,7 @@ class Installation:
         async with self._lock_change(stop):
             enabled = self.enabled
             interrupted = self.storage_interrupted
+            review_pending = self.review_pending_resume
             dirty = self._fault_dirty
             entries = self.entries.copy()
             supply = self.supply_mode, self._transition_until
@@ -1141,6 +1147,7 @@ class Installation:
             hardware_pending = self._hardware_pending.copy()
 
             def restore():
+                self.review_pending_resume = review_pending
                 self.entries = entries
                 self.supply_mode, self._transition_until = supply
                 for key, state in zones.items():
@@ -1190,9 +1197,10 @@ class Installation:
             self._refresh_weather()
             self._notify()
 
-    async def async_enable(self, value: bool) -> None:
+    async def async_enable(self, value: bool, *, for_review: bool = False) -> None:
         def update():
             self.enabled = value
+            self.review_pending_resume = for_review and not value
             if value:
                 self.storage_interrupted = False
 

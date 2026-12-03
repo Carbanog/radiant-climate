@@ -6,7 +6,7 @@ Las pruebas separan cálculo, adaptación a Home Assistant y comportamiento fís
 
 - Núcleo: regulación de calor/frío, histéresis, mínimos, prioridades, caducidad, almacenamiento, tres políticas Manual, agenda semanal, medianoche/cambios de hora y vacaciones.
 - Inteligencia: temperaturas no inventadas, geometría con elevación y azimut, pérdida meteorológica, calidad de aprendizaje por temporada, rechazo de saltos, conservación de consigna y límites de pausa/adelanto.
-- Core real 2026.10.4 y 2026.11.0: altas y opciones nativas, servicios climate, perfiles editables, Manual igual a preset, edición durante retención, copia de ajustes y apagados.
+- Core real 2026.10.4, 2026.11.0 y 2026.11.3: altas y opciones nativas, servicios climate, perfiles editables, Manual igual a preset, edición durante retención, copia de ajustes y apagados.
 - Regresión de Ausente indefinido con agenda: publica una próxima transición nula, admite una intervención Manual y recupera el programa al terminar Ausente, sin errores de actualización de entidades.
 - Regresión de campos opcionales: eliminar fuentes meteorológicas/exteriores, contacto de ventana y general, sin reinsertar selecciones antiguas ni bloquear otras opciones cuando desaparezca el proveedor anterior.
 - Vacaciones de la vivienda: aplicación global atómica sin encender zonas apagadas, perfiles propios, prioridad Manual posterior, regreso común con fecha/hora, ausencias parciales y persistencia durante reinicio completo. Utiliza los estados de ausencia existentes por zona.
@@ -22,7 +22,7 @@ Los sensores, actuadores, previsiones y modelos preparados son fixtures explíci
 
 ## Reproducción
 
-Consulta los comandos de la [guía de desarrollo](development.md) y `.github/workflows/ci.yml`. El núcleo funciona con Python 3.12; las dos versiones de Core se prueban en Linux/Python 3.14. Una suite omitida por falta de HA no cuenta como compatibilidad. El estado exacto y los registros corresponden al commit de Actions, no al futuro contenido de main.
+Consulta los comandos de la [guía de desarrollo](development.md) y `.github/workflows/ci.yml`. El núcleo funciona con Python 3.12; las versiones de Core se prueban en Linux/Python 3.14. Una suite omitida por falta de HA no cuenta como compatibilidad. El estado exacto y los registros corresponden al commit de Actions, no al futuro contenido de main.
 
 ## Alcance físico pendiente
 
@@ -32,7 +32,18 @@ El piloto doméstico y la calibración necesitan copia recuperable, circuitos co
 
 ## Artefactos
 
-Los ZIP de CI incluyen commit, BUILD.json y SHA-256, sin fixtures ni datos domésticos. Los artefactos temporales no son por sí mismos una publicación. Las releases adjuntan una candidata ya validada y mantienen identificador para recuperación. HACS obtiene el código de la etiqueta correspondiente; las betas deben elegirse expresamente.
+Los ZIP de CI incluyen commit, BUILD.json y SHA-256, sin fixtures ni datos domésticos. Los artefactos temporales no son por sí mismos una publicación. Las releases adjuntan una candidata ya validada y mantienen identificador para recuperación. Marketplace obtiene el código de la etiqueta correspondiente; las versiones preliminares deben elegirse expresamente. El archivo `hacs.json` sigue siendo el formato de metadatos utilizado por Marketplace.
+
+## v0.2.16: finalizar una revisión manual
+
+167 pruebas de núcleo y 263 del adaptador por cada Core de la matriz. Los flujos
+reales de Reparaciones cubren ambas elecciones finales, aviso persistido tras
+abandonar/recargar, nueva avería o indisponibilidad con el formulario abierto,
+salida retirada, instalación sustituida, error de guardado y reactivación desde el
+interruptor sin cambiar la intención ni la programación de la zona. Se mantienen
+las regresiones de recuperación automática. Se compararon las trazas normales
+con v0.2.15 en Core 2026.10.4 sin diferencias. Son pruebas de software con relés
+simulados, no una confirmación hidráulica ni la atribución de un apagado doméstico.
 
 
 ## Regresiones de v0.2.2

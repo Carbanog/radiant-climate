@@ -7,17 +7,23 @@ asignada una salida, Radiant Climate puede solicitar apagarla aunque Climatizaci
 esté desactivada. Instalar los archivos sin asignar salidas no transfiere su control;
 configurarlas sí. No prepares en paralelo dos controladores sobre relés reales.
 
-## Marketplace/HACS y alta por interfaz
+## Marketplace y alta por interfaz
 
 1. En el HA donde vayas a instalar, crea una copia completa y comprueba que aparece con contenido de Home Assistant y opción de restauración. No envíes esa copia a un repositorio público.
 2. En HA 2026.11 o posterior, abre Configuración → Marketplace → Añadir desde enlace e introduce `https://github.com/Carbanog/radiant-climate`. En 2026.10 y anteriores, utiliza HACS → Repositorios personalizados, categoría Integración. No reinstales HACS en 2026.11: Marketplace lo sustituye.
 3. Busca Radiant Climate y selecciona la [última release estable](https://github.com/Carbanog/radiant-climate/releases/latest). Registra la versión y el commit que instalas.
 4. En Marketplace 2026.11 una instalación nueva abre directamente el asistente de configuración, sin reinicio intermedio. Las actualizaciones todavía pueden requerir reiniciar según el aviso de HA. Con HACS antiguo, reinicia ese HA y utiliza Dispositivos y servicios → Añadir integración. No actualices Core como parte de este procedimiento.
-5. La primera pantalla, «Configuración general», configura el sistema compartido. En beta.1 se llamaba «Instalación». La válvula general es opcional; puede dejarse vacía y configurarse después. Para el ensayo selecciona únicamente una salida simulada.
+5. La primera pantalla, «Configuración general», configura el sistema compartido. La válvula general es opcional; puede dejarse vacía y configurarse después. Para el ensayo selecciona únicamente una salida simulada.
 6. Añade otra entrada por termostato. Elige sensor interior, relés, modos y consigna; conserva Climatización y las zonas apagadas hasta revisar las asignaciones.
 7. Revisa perfiles, temperatura real, disponibilidad de salidas y suministro declarado. Después habilita una zona de prueba y la general.
 
 No necesitas Studio Code Server, YAML interno ni automatizaciones para usar la integración. Los ejemplos YAML de paneles o acciones pueden pegarse en los editores de interfaz si se desean. No copies fixtures de CI a producción.
+
+**Si ya está instalada:** conserva las entradas existentes. En HA 2026.11.3 utiliza
+**Configuración → Actualizaciones** o la ficha de Radiant Climate en **Marketplace**,
+instala la release estable y reinicia Home Assistant. No reinstales HACS ni borres
+los termostatos. Comprueba Climatización después de actualizar y reactívala cuando
+hayas revisado los estados. [Guía oficial de Marketplace](https://www.home-assistant.io/integrations/marketplace/).
 
 Si se usa el ZIP temporal de CI, comprueba el SHA-256 y BUILD.json y copia solo la carpeta de la integración. El ZIP es un artefacto del commit, no una release aprobada. Marketplace/HACS evita copiar archivos manualmente.
 
@@ -27,7 +33,7 @@ Si se usa el ZIP temporal de CI, comprueba el SHA-256 y BUILD.json y copia solo 
 
 El componente incluye `custom_components/radiant_climate/brand/icon.png`. El icono local y la miniatura previa de Marketplace tienen rutas de distribución diferentes. Marketplace usa el servicio de imágenes de Home Assistant, cuyo índice se obtiene del catálogo; un repositorio personalizado todavía no indexado puede carecer de miniatura aunque su PNG exista. Reinstalar la integración no incorpora el repositorio a ese índice. No se modifica automáticamente el catálogo público por añadir un repositorio personalizado.
 
-Fuentes: [flujo Marketplace 2026.11](https://www.home-assistant.io/Changelogs), [servicio oficial de miniaturas](https://github.com/home-assistant/brands#marketplace-icons).
+Fuentes: [Marketplace](https://www.home-assistant.io/integrations/marketplace/), [servicio oficial de miniaturas](https://github.com/home-assistant/brands#marketplace-icons).
 
 Primero prueba sin horario ni módulos: calor, frío, consigna fija, Apagado individual y general. Usa un margen de temperatura suficiente para no confundir histéresis con fallo de regulación. Verifica los motivos visibles y las salidas comunicadas.
 
@@ -55,7 +61,7 @@ Migra referencias de paneles al climate y controles propios. Haz una prueba cont
 
 Apaga Climatización en Radiant Climate y verifica los estados comunicados. Deshabilita sus entradas antes de habilitar el controlador anterior. Nunca dejes ambos activos sobre los mismos relés. Reactiva las automatizaciones y paneles conservados y declara la temporada correcta.
 
-Si una actualización impide arrancar, utiliza el modo seguro o la restauración de la copia anterior. Para volver a un commit, restaura juntos código, configuración y almacenamiento respaldados; no cambies archivos de .storage a mano con HA activo. Retirar el paquete mediante HACS y reiniciar es una desinstalación, no recupera por sí sola la configuración anterior.
+Si una actualización impide arrancar, utiliza el modo seguro o la restauración de la copia anterior. Para volver a un commit, restaura juntos código, configuración y almacenamiento respaldados; no cambies archivos de .storage a mano con HA activo. Retirar el paquete mediante Marketplace y reiniciar es una desinstalación, no recupera por sí sola la configuración anterior.
 
 No vuelvas a v0.2.0 mientras existan actuadores retirados pendientes: esa versión no supervisa ese registro. Resuelve el aislamiento antes de una reversión. No elimines toda la integración para eludirlo; aunque la supervisión se conserva mientras HA sigue ejecutándose, no se puede prometer control tras eliminar todas las entradas y reiniciar HA.
 

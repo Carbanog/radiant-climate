@@ -53,7 +53,7 @@ class ActuatorReviewFlow(RepairsFlow):
             return await self.async_step_choose()
         if user_input is not None:
             try:
-                await self.manager.async_enable(False)
+                await self.manager.async_enable(False, for_review=True)
             except (HomeAssistantError, OSError):
                 return self.async_abort(reason="storage_error")
             return await self.async_step_choose()
@@ -68,7 +68,9 @@ class ActuatorReviewFlow(RepairsFlow):
             # when another output still requires connectivity or isolation.
             if self.manager.unavailable_actuators or self.manager.retired_actuators:
                 return self.async_abort(reason="check_remaining")
-            return self.async_create_entry(data={})
+            if self.manager.enabled:
+                return self.async_create_entry(data={})
+            return await self.async_step_resume()
         if self.manager.enabled:
             return await self.async_step_stop()
         error = None
@@ -97,6 +99,32 @@ class ActuatorReviewFlow(RepairsFlow):
 
     async def async_step_fault(self, user_input=None):
         return await self._async_confirm("fault", user_input)
+
+    async def async_step_resume(self, user_input=None):
+        if not self._current():
+            return self.async_abort(reason="installation_changed")
+        # Recheck on submission: another relay may have failed while this form
+        # was open. Restart only through the ordinary, persisted enable path.
+        if self.manager.reviewable_actuators:
+            return await self.async_step_choose()
+        if self.manager.unavailable_actuators or self.manager.retired_actuators:
+            return self.async_abort(reason="check_remaining")
+        if self.manager.enabled:
+            return self.async_create_entry(data={})
+        if user_input is not None:
+            try:
+                await self.manager.async_enable(user_input["restart"])
+            except (HomeAssistantError, OSError):
+                return self.async_abort(reason="storage_error")
+            if self.manager.reviewable_actuators or self.manager.unavailable_actuators:
+                return self.async_abort(reason="check_remaining")
+            return self.async_create_entry(data={})
+        return self.async_show_form(
+            step_id="resume",
+            data_schema=vol.Schema(
+                {vol.Required("restart", default=False): selector.BooleanSelector()}
+            ),
+        )
 
     async def async_step_retired(self, user_input=None):
         return await self._async_confirm("retired", user_input)
@@ -154,8 +182,9 @@ def async_setup_repairs(manager, entry):
         for entity in unavailable:
             unavailable_since.setdefault(entity, now)
         persistent = sum(now - since >= UNAVAILABLE_DELAY for since in unavailable_since.values())
-        if manager.actuator_faults or manager.retired_actuators or persistent:
-            can_review = bool(manager.reviewable_actuators)
+        paused_review = manager.review_pending_resume and not manager.enabled
+        if manager.actuator_faults or manager.retired_actuators or persistent or paused_review:
+            can_review = bool(manager.reviewable_actuators) or paused_review
             ir.async_create_issue(
                 manager.hass,
                 DOMAIN,

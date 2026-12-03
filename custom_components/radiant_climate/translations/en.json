@@ -433,13 +433,12 @@
       "description": "Radiant Climate could not save its state or detected an interruption while control was active. Check Home Assistant storage and the reported relay states. Then turn Climate on to resume control."
     },
     "actuator_review": {
-      "title": "Review affected relays",
-      "description": "Manual review turns Climate off and never restarts it automatically. If the relays have been reviewed and Climate is still off, open this notice to choose whether to enable it again or leave it off. Closing the assistant leaves the review pause pending.",
+      "title": "Review relays and climate control status",
       "fix_flow": {
         "step": {
           "choose": {
             "title": "Choose the relay to review",
-            "description": "Select the affected relay. If several outputs need attention, you can review them one at a time.",
+            "description": "Select the affected relay. If several outputs need attention, review them one at a time. Climate stays off during manual review. At the end, choose whether to enable it again or leave it off. Closing the assistant leaves this review pending.",
             "data": {
               "actuator": "Relay"
             }

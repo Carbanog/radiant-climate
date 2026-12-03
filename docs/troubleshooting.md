@@ -185,7 +185,7 @@ cuyo cierre está pendiente cuando otra zona solicita suministro compartido.
 Una pérdida de comunicación se muestra enseguida en el panel. Si dura al menos
 cinco minutos aparece también en Reparaciones, hasta que la salida vuelva a comunicar.
 
-Para una revisión manual, abre **Ajustes → Sistema → Reparaciones → Revisar relés afectados**.
+Para una revisión manual, abre **Ajustes → Sistema → Reparaciones → Revisar relés y estado de Climatización**.
 El asistente permite apagar Climatización, elegir el relé por nombre y confirmar el
 apagado o la retirada física según el caso. Al resolver las salidas ofrece un último
 paso: **Revisión completada: Climatización sigue apagada**. Marca **Volver a activar

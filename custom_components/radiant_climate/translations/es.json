@@ -433,13 +433,12 @@
       "description": "Radiant Climate no pudo guardar su estado o detectó una interrupción con el control activo. Comprueba el almacenamiento de Home Assistant y el estado comunicado de los relés. Después activa Climatización para reanudar."
     },
     "actuator_review": {
-      "title": "Revisar relés afectados",
-      "description": "La revisión manual apaga Climatización y no la reactiva automáticamente. Si ya has revisado los relés y Climatización sigue apagada, abre este aviso para elegir si vuelves a activarla o la mantienes apagada. Si abandonas el asistente, la parada de revisión queda pendiente.",
+      "title": "Revisar relés y estado de Climatización",
       "fix_flow": {
         "step": {
           "choose": {
             "title": "Elige el relé que quieres revisar",
-            "description": "Selecciona el relé afectado. Si hay varios, puedes revisarlos uno a uno.",
+            "description": "Selecciona el relé afectado. Si hay varios, puedes revisarlos uno a uno. Climatización permanece apagada durante la revisión manual. Al terminar elige si vuelves a activarla o la mantienes apagada. Si cierras el asistente, esta revisión queda pendiente.",
             "data": {
               "actuator": "Relé"
             }

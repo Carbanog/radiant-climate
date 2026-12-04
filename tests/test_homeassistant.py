@@ -1856,7 +1856,7 @@ async def test_second_zone_channel_failure_closes_partial_open_in_same_pass(hous
         await house.async_block_till_done()
         manager.enabled = True
         if failure == "unconfirmed":
-            manager._last_command["switch.fixture_b"] = PendingCommand(
+            manager._last_command["switch.fixture_b"] = PendingCommand.from_state(
                 True,
                 dt_util.utcnow() - timedelta(seconds=31),
                 house.states.get("switch.fixture_b"),

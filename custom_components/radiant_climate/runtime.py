@@ -43,7 +43,14 @@ STORAGE_ERRORS = (HomeAssistantError, OSError, asyncio.CancelledError)
 class PendingCommand:
     wanted: bool
     sent: datetime
-    before: State
+    before_state: str
+    before_changed: datetime
+    before_reported: datetime
+
+    @classmethod
+    def from_state(cls, wanted: bool, sent: datetime, state: State):
+        # HA mutates last_reported in place when an identical report arrives.
+        return cls(wanted, sent, state.state, state.last_changed, state.last_reported)
 
 
 @dataclass(frozen=True)
@@ -547,8 +554,8 @@ class Installation:
             state is not None
             and state.state == ("on" if command.wanted else "off")
             and (
-                state.last_changed != command.before.last_changed
-                or state.last_reported > max(command.before.last_reported, state.last_updated)
+                state.last_changed != command.before_changed
+                or state.last_reported > max(command.before_reported, state.last_updated)
             )
         ):
             self._last_command.pop(entity, None)
@@ -718,7 +725,7 @@ class Installation:
             if (
                 pending is not None
                 and not pending.wanted
-                and pending.before.state == "off"
+                and pending.before_state == "off"
                 and old is not None
                 and old.state == "off"
                 and state is not None
@@ -850,7 +857,7 @@ class Installation:
         if wanted and previous is not None:
             # Finish a pending close before any reversal to ON.
             return False
-        self._last_command[entity] = PendingCommand(wanted, now, state)
+        self._last_command[entity] = PendingCommand.from_state(wanted, now, state)
         _LOGGER.debug(
             "Actuator %s: request %s from %s (previous pending: %s)",
             entity,

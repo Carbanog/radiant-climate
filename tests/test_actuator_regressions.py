@@ -103,7 +103,7 @@ async def test_cached_off_does_not_acknowledge_compensating_close(house):
     entity = "switch.fixture_general"
     with patch.object(manager, "_request_update"):
         assert house.states.get(entity).state == "off"
-        manager._last_command[entity] = PendingCommand(
+        manager._last_command[entity] = PendingCommand.from_state(
             True, dt_util.utcnow(), house.states.get(entity)
         )
         with patch.object(type(house.services), "async_call") as call:
@@ -112,6 +112,16 @@ async def test_cached_off_does_not_acknowledge_compensating_close(house):
             assert not await manager._command(entity, True)
             call.assert_awaited_once()
             assert call.call_args.args[:2] == ("switch", "turn_off")
+        # HA updates last_reported on the existing State object for this report.
+        state = house.states.get(entity)
+        house.states.async_set(
+            entity,
+            "off",
+            state.attributes,
+            timestamp=(state.last_reported + timedelta(seconds=1)).timestamp(),
+        )
+        assert house.states.get(entity) is state
+        assert await manager._command(entity, False)
 
 
 @pytest.mark.parametrize("enabled", [False, True])

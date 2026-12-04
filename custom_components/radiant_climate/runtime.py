@@ -16,7 +16,7 @@ from homeassistant.const import (
     EVENT_STATE_CHANGED,
     UnitOfTemperature,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
@@ -37,6 +37,13 @@ RECOVERY_COOLDOWN = 900
 RECOVERY_STABLE = 60
 TRANSIENT_FAULTS = {"command_timeout", "command_error", "command_unconfirmed"}
 STORAGE_ERRORS = (HomeAssistantError, OSError, asyncio.CancelledError)
+
+
+@dataclass(frozen=True)
+class PendingCommand:
+    wanted: bool
+    sent: datetime
+    before: State
 
 
 @dataclass(frozen=True)
@@ -94,6 +101,7 @@ class Installation:
         self.review_pending_resume = False
         self.supply_mode = Mode.HEAT
         self.hub: str | None = None
+        self._installation_id: str | None = None
         self._saved: dict = {}
         self._setting_up: set[str] = set()
         self.pending_isolation: tuple[str, ...] = ()
@@ -108,7 +116,7 @@ class Installation:
         self._dirty = False
         self._revision = 0
         self._change_signal = asyncio.Event()
-        self._last_command: dict[str, tuple[bool, object]] = {}
+        self._last_command: dict[str, PendingCommand] = {}
         self._command_faults: set[str] = set()
         self._incidents: dict[str, ActuatorIncident] = {}
         self.recent_recoveries: deque[dict] = deque(maxlen=16)
@@ -126,6 +134,7 @@ class Installation:
         self._weather_task: asyncio.Task | None = None
         self._checkpoint = dt_util.utcnow()
         self._transition_until = None
+        self._general_closed_at: datetime | None = None
         self._unsub_state = hass.bus.async_listen(EVENT_STATE_CHANGED, self._state_changed)
         self._unsub_tick = async_track_time_interval(hass, self._tick, timedelta(seconds=15))
         self._unsub_stop = hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._shutdown)
@@ -155,6 +164,9 @@ class Installation:
                 raise ValueError("Invalid storage recovery state")
             self.storage_interrupted = armed or interrupted
             self.enabled = raw["enabled"] and not self.storage_interrupted
+            self._installation_id = raw.get("installation_id")
+            if self._installation_id is not None and not isinstance(self._installation_id, str):
+                raise ValueError("Invalid installation identity")
             self.review_pending_resume = raw.get("review_pending_resume", False)
             if type(self.review_pending_resume) is not bool:
                 raise ValueError("Invalid review recovery state")
@@ -266,6 +278,10 @@ class Installation:
         if data["kind"] == "installation":
             if self.hub is not None:
                 raise ConfigEntryError("Only one installation is supported")
+            if self._installation_id is not None and self._installation_id != entry.entry_id:
+                self.enabled = False
+                self.review_pending_resume = False
+            self._installation_id = entry.entry_id
             self.hub = entry.entry_id
         else:
             modes = tuple(Mode(m) for m in data["modes"])
@@ -345,7 +361,6 @@ class Installation:
                         self._retired.get(self.general, 0),
                         self.entries[self.hub].get("general_closing", 0),
                     )
-                self.enabled = False
             # Write-ahead record: a stop/cancellation during the first close must
             # not lose ownership of an output no longer present in config entries.
             await self._persist()
@@ -354,7 +369,6 @@ class Installation:
                 for entity in zone.config["actuators"]:
                     await self._command(entity, False)
             if self.hub == entry_id:
-                await self._apply()
                 self.hub = None
             self.entries.pop(entry_id, None)
             self._hardware_pending.pop(entry_id, None)
@@ -522,6 +536,25 @@ class Installation:
             and (state.last_changed > probe or state.last_reported > max(probe, state.last_updated))
         )
 
+    def _pending_command(self, entity, state=None):
+        """A cached match or an attribute change cannot acknowledge a command."""
+        command = self._last_command.get(entity)
+        if command is None:
+            return None
+        if state is None:
+            state = self.hass.states.get(entity)
+        if (
+            state is not None
+            and state.state == ("on" if command.wanted else "off")
+            and (
+                state.last_changed != command.before.last_changed
+                or state.last_reported > max(command.before.last_reported, state.last_updated)
+            )
+        ):
+            self._last_command.pop(entity, None)
+            return None
+        return command
+
     def _rearm_at(self, entity, state):
         stable = max(self._close_probe[entity], state.last_changed) + timedelta(
             seconds=RECOVERY_STABLE
@@ -672,15 +705,47 @@ class Installation:
         }
         watched |= self._retired.keys()
         if entity in watched:
+            if (
+                entity == self.general
+                and old is not None
+                and old.state == "on"
+                and (state is not None and state.state == "off")
+            ):
+                self._general_closed_at = state.last_changed
             if changed and (state is None or state.state != "off"):
                 self._close_probe.pop(entity, None)
+            pending = self._pending_command(entity)
+            if (
+                pending is not None
+                and not pending.wanted
+                and pending.before.state == "off"
+                and old is not None
+                and old.state == "off"
+                and state is not None
+                and state.state == "on"
+                and self.hass.states.get(entity) is state
+            ):
+                # The ON we tried to compensate may have arrived after the OFF.
+                # Reassert OFF now that the output actually reports ON.
+                self._last_command.pop(entity, None)
             if entity in self._desired and state is not None and state.state in ("on", "off"):
                 wanted = self._desired[entity]
+                if changed:
+                    _LOGGER.debug(
+                        "Actuator %s: report %s → %s (expected %s, pending: %s)",
+                        entity,
+                        old.state if old else None,
+                        state.state,
+                        "on" if wanted else "off",
+                        pending.sent.isoformat() if pending else None,
+                    )
                 if (state.state == "on") == wanted:
                     self._deviation_active.pop(entity, None)
                 elif (
                     changed
-                    and entity not in self._last_command
+                    and old is not None
+                    and old.state in ("on", "off")
+                    and pending is None
                     and entity not in self._command_faults
                     and self._deviation_active.get(entity) is not wanted
                 ):
@@ -695,8 +760,24 @@ class Installation:
                     if len(history) >= 2:
                         self._record_fault(entity, "repeated_disagreement", wanted)
                         _LOGGER.warning(
-                            "Repeated actuator deviations on %s; verifying close", entity
+                            "Repeated actuator deviations on %s (%s → %s, expected %s); verifying close",
+                            entity,
+                            old.state,
+                            state.state,
+                            "on" if wanted else "off",
                         )
+            # A fresh ON → OFF report can itself verify relay closure. It
+            # need not have been caused by a redundant OFF command.
+            if (
+                entity in self._command_faults
+                and entity not in self._retired
+                and pending is None
+                and old is not None
+                and old.state == "on"
+                and state is not None
+                and state.state == "off"
+            ):
+                self._close_probe.setdefault(entity, old.last_changed)
             self._revision += 1
             self._request_update()
 
@@ -730,6 +811,7 @@ class Installation:
     ) -> bool:
         if self._desired.get(entity) is not wanted:
             self._deviation_active.pop(entity, None)
+            self._deviations.pop(entity, None)
         self._desired[entity] = wanted
         if wanted and (self._closed or entity in self._command_faults or self._queued_changes):
             return False
@@ -741,8 +823,8 @@ class Installation:
             and entity in self._command_faults
             and (entity not in self._retired or self._transient(entity))
         )
-        if (state.state == "on") == wanted and not verifying:
-            self._last_command.pop(entity, None)
+        previous = self._pending_command(entity, state)
+        if (state.state == "on") == wanted and not verifying and previous is None:
             return True
         if verifying and self._verified_close(entity, state):
             return True
@@ -759,13 +841,23 @@ class Installation:
             self._fault_dirty = True
             self._last_command.pop(entity, None)
             self._close_probe.pop(entity, None)
-        previous = self._last_command.get(entity)
-        if previous and previous[0] == wanted:
-            if (now - previous[1]).total_seconds() > 30:
+            previous = None
+        if previous and previous.wanted == wanted:
+            if (now - previous.sent).total_seconds() > 30:
                 self._record_fault(entity, "command_unconfirmed", wanted)
                 _LOGGER.error("Actuator %s did not report the requested state", entity)
             return False
-        self._last_command[entity] = (wanted, now)
+        if wanted and previous is not None:
+            # Finish a pending close before any reversal to ON.
+            return False
+        self._last_command[entity] = PendingCommand(wanted, now, state)
+        _LOGGER.debug(
+            "Actuator %s: request %s from %s (previous pending: %s)",
+            entity,
+            "on" if wanted else "off",
+            state.state,
+            previous.sent.isoformat() if previous else None,
+        )
         confirmed = asyncio.Event()
         interrupted = self._change_signal
         expected = "on" if wanted else "off"
@@ -834,7 +926,11 @@ class Installation:
         if verifying:
             self._close_probe[entity] = now
             return self._verified_close(entity, state)
-        return state is not None and state.state == expected
+        return (
+            state is not None
+            and state.state == expected
+            and self._pending_command(entity, state) is None
+        )
 
     async def _abort_open(self, zone: Zone | None = None) -> None:
         """Compensate a failed opening in this pass, without waiting for a tick."""
@@ -971,12 +1067,38 @@ class Installation:
             inlet_healthy = self.general not in self._command_faults
             general_state = self.hass.states.get(self.general)
             general_on = general_state is not None and general_state.state == "on"
+            pending_closes = [
+                entity
+                for entity in (
+                    self.general,
+                    *(
+                        entity
+                        for zone in self.zones.values()
+                        for entity in zone.config["actuators"]
+                    ),
+                )
+                if (command := self._pending_command(entity)) is not None and not command.wanted
+            ]
+            # A relayed ON that still has an OFF in flight cannot justify
+            # reopening shared supply, even if its zone still requests heat.
+            if not general_on:
+                pending_isolation.extend(pending_closes)
+                self.pending_isolation = tuple(sorted(set(pending_isolation))) if demand else ()
+            closing_supply = (
+                not general_on
+                and general_state is not None
+                and general_state.last_changed == self._general_closed_at
+                and (dt_util.utcnow() - general_state.last_changed).total_seconds()
+                < self.entries.get(self.hub, {}).get("general_closing", 0)
+            )
             # After the closing relay reports off, existing circuits can keep
             # receiving water. New circuits wait for the estimated travel.
             wanted_supply = (
                 demand
                 and not pending_isolation
                 and inlet_healthy
+                and self.general not in pending_closes
+                and not closing_supply
                 and (not closing_wait or (general_on and bool(continuing)))
             )
             supply = await self._command(self.general, wanted_supply)
@@ -984,7 +1106,11 @@ class Installation:
                 await self._abort_open()
                 return
             general_state = self.hass.states.get(self.general)
-            elapsed = (now - general_state.last_changed).total_seconds() if general_state else 0
+            elapsed = (
+                (dt_util.utcnow() - general_state.last_changed).total_seconds()
+                if general_state
+                else 0
+            )
             opening = elapsed >= self.entries.get(self.hub, {}).get("general_travel", 0)
             allowed = wanted_supply and supply and opening
         else:
@@ -1051,8 +1177,9 @@ class Installation:
         }
         snapshot = {
             "enabled": self.enabled,
+            "installation_id": self._installation_id,
             "review_pending_resume": self.review_pending_resume,
-            "control_armed": self.enabled and not self._closed,
+            "control_armed": self.enabled and self.hub is not None and not self._closed,
             "storage_interrupted": self.storage_interrupted,
             "supply_mode": self.supply_mode.value,
             "zones": saved,

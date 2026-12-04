@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -m pip install homeassistant==${{ matrix.ha }} pytest==8.4.2 pytest-asyncio==1.2.0
-      - run: python -m pytest tests/test_homeassistant.py -q
+      - run: python -m pytest tests/test_homeassistant.py tests/test_actuator_regressions.py -q
       - name: Compare valve commands with v0.2.13
         run: |
           git fetch --depth=1 origin tag v0.2.13

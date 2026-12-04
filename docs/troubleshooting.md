@@ -185,6 +185,16 @@ cuyo cierre está pendiente cuando otra zona solicita suministro compartido.
 Una pérdida de comunicación se muestra enseguida en el panel. Si dura al menos
 cinco minutos aparece también en Reparaciones, hasta que la salida vuelva a comunicar.
 
+Desde v0.2.17, un cambio comunicado de ON a OFF durante la incidencia
+puede iniciar la recuperación sin exigir que el dispositivo repita OFF.
+Si el único dato disponible es un OFF en caché, la integración conserva
+el bloqueo hasta recibir evidencia de cierre o completar la revisión
+manual. Para investigar cambios repetidos, activa temporalmente el
+registro de depuración desde la ficha de la integración y compara las
+órdenes y los informes con el historial de Zigbee2MQTT o de la integración
+del relé. El historial de Home Assistant puede mostrar una transición sin
+identificar el origen de la orden.
+
 Para una revisión manual, abre **Ajustes → Sistema → Reparaciones → Revisar relés y estado de Climatización**.
 El asistente permite apagar Climatización, elegir el relé por nombre y confirmar el
 apagado o la retirada física según el caso. Al resolver las salidas ofrece un último

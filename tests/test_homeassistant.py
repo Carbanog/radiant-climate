@@ -1823,6 +1823,8 @@ async def test_second_zone_channel_failure_closes_partial_open_in_same_pass(hous
     from homeassistant.exceptions import HomeAssistantError
     from homeassistant.util import dt as dt_util
 
+    from custom_components.radiant_climate.runtime import PendingCommand
+
     entry, climate = await add_zone(house)
     manager = house.data[DOMAIN]
     zone = manager.zones[entry.entry_id]
@@ -1854,9 +1856,10 @@ async def test_second_zone_channel_failure_closes_partial_open_in_same_pass(hous
         await house.async_block_till_done()
         manager.enabled = True
         if failure == "unconfirmed":
-            manager._last_command["switch.fixture_b"] = (
+            manager._last_command["switch.fixture_b"] = PendingCommand(
                 True,
                 dt_util.utcnow() - timedelta(seconds=31),
+                house.states.get("switch.fixture_b"),
             )
         with patch.object(type(house.services), "async_call", new=fail_second):
             await manager._apply()

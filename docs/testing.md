@@ -34,6 +34,14 @@ El piloto doméstico y la calibración necesitan copia recuperable, circuitos co
 
 Los ZIP de CI incluyen commit, BUILD.json y SHA-256, sin fixtures ni datos domésticos. Los artefactos temporales no son por sí mismos una publicación. Las releases adjuntan una candidata ya validada y mantienen identificador para recuperación. Marketplace obtiene el código de la etiqueta correspondiente; las versiones preliminares deben elegirse expresamente. El archivo `hacs.json` sigue siendo el formato de metadatos utilizado por Marketplace.
 
+## v0.2.17: secuencia de cierres y recuperación
+
+Las regresiones del adaptador prueban el cierre por ventana con un informe
+tardío de otra zona, la compensación de un ON pendiente, la separación de
+discrepancias opuestas, la recuperación con un informe OFF nuevo, el bloqueo
+si solo hay un estado en caché, el recorrido de cierre de la general y la
+recarga de la instalación con Climatización habilitada o apagada.
+
 ## v0.2.16: finalizar una revisión manual
 
 167 pruebas de núcleo y 263 del adaptador por cada Core de la matriz. Los flujos

@@ -1,5 +1,31 @@
 # Cambios y actualización
 
+## v0.2.17 — cierres confirmados y recuperación del suministro
+
+- La general espera a que se resuelvan los cierres pendientes antes de
+  reabrir. Respeta el recorrido de cierre configurado cuando acaba de
+  informar apagado. Tras cancelar una apertura, el controlador envía un
+  cierre compensatorio aunque el último estado visible ya fuera OFF.
+- Los informes recibidos se comparan con el estado anterior a la orden.
+  Los cambios de atributos y la vuelta de disponibilidad por sí solos
+  no acreditan una discrepancia. Las discrepancias de direcciones
+  opuestas se contabilizan por separado.
+- Una transición comunicada de ON a OFF con una incidencia activa puede
+  iniciar la verificación de cierre sin esperar otro informe idéntico.
+  Sigue siendo necesario que el cierre permanezca estable. Un OFF en
+  caché sin confirmación conserva el bloqueo de seguridad.
+- Recargar la misma instalación conserva la intención de Climatización.
+  La regulación vuelve cuando se han cargado sus entradas y se cumplen
+  las comprobaciones de seguridad. Una instalación nueva empieza apagada.
+- El registro de depuración incluye órdenes pendientes y transiciones
+  comunicadas. Permite distinguirlas de los cambios atribuidos a otros
+  controladores cuando se dispone de sus registros.
+
+**Actualizar.** Instala la versión estable desde Marketplace y reinicia
+Home Assistant. Comprueba Climatización y los estados de las salidas
+antes de reactivar. Se conservan las entradas, perfiles, horarios y
+modelos aprendidos. Conserva una copia recuperable y la v0.2.16.
+
 ## v0.2.16 — revisión de relés con reactivación explícita
 
 - Al finalizar Reparaciones, **Climatización sigue apagada** y el asistente ofrece

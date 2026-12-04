@@ -13,7 +13,7 @@ Una integración para Home Assistant con perfiles, horarios y funciones opcional
 [![Release](https://img.shields.io/github/v/release/Carbanog/radiant-climate)](https://github.com/Carbanog/radiant-climate/releases/latest)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
-> **Versión: v0.2.16.** Probada con Core 2026.10.4, 2026.11.0 y 2026.11.3.
+> **Versión: v0.2.17.** Probada con Core 2026.10.4, 2026.11.0 y 2026.11.3.
 > Proyecto personal de código abierto. No es un controlador certificado; la respuesta térmica debe ajustarse a cada instalación. La refrigeración requiere protección anticondensación independiente.
 
 **Empieza aquí:** [Instalar](#1-instalar) → [Crear termostatos](#2-crear-la-instalación-y-las-zonas) → [Configurar](#3-configurar-perfiles-y-horarios) → [Usar](#4-uso-diario-manual-y-apagado).
@@ -306,7 +306,7 @@ Para volver al controlador anterior, apaga y deshabilita primero Radiant Climate
 
 ## Validación y límites
 
-La **v0.2.16** añade la finalización explícita de Reparaciones y conserva las regresiones de regulación, cierre entre zonas, migración, aprendizaje y diagnóstico hidráulico. Se validan **167 pruebas del núcleo y 263 del adaptador por cada Core 2026.10.4, 2026.11.0 y 2026.11.3**, con dispositivos simulados. Las trazas comparadas de regulación coinciden con v0.2.15. [Alcance y evidencia](docs/testing.md) · [Comprobaciones por commit](https://github.com/Carbanog/radiant-climate/actions/workflows/ci.yml).
+La **v0.2.17** corrige la reapertura del suministro mientras hay un cierre pendiente, mejora la recuperación tras un informe nuevo de apagado y conserva la intención de Climatización al recargar la misma instalación. Las pruebas del núcleo y del adaptador usan dispositivos simulados y cubren también regulación, horarios, aprendizaje y diagnóstico hidráulico. [Alcance y evidencia](docs/testing.md) · [Comprobaciones por commit](https://github.com/Carbanog/radiant-climate/actions/workflows/ci.yml).
 
 - Una orden al relé y una espera estimada **no confirman posición de válvula ni caudal**.
 - Si HA cae, el software no puede garantizar el cierre: revisa las protecciones independientes del hardware. No se implementa un watchdog renovable para temporizadores cortos de relé.
